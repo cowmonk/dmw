@@ -199,16 +199,29 @@ restack(struct Monitor *m)
 		swc_window_raise(c->win);
 }
 
+static struct Client *
+modalof(struct Client *c)
+{
+	struct Client *i;
+
+	for (i = c->mon->clients; i; i = i->next)
+		if (i->win->modal && i->win->parent == c->win && !i->pending && ISVISIBLE(i))
+			return i;
+	return NULL;
+}
+
 static void
 focus(struct Client *c)
 {
-	struct Client **p;
+	struct Client **p, *d;
 	struct Monitor *m;
 
 	if (!selmon)
 		return;
 	if (!c || !ISVISIBLE(c))
 		for (c = selmon->stack; c && !ISVISIBLE(c); c = c->snext);
+	while (c && (d = modalof(c)))
+		c = d;
 	if (c) {
 		selmon = c->mon;
 		for (p = &selmon->stack; *p != c; p = &(*p)->snext);
@@ -968,6 +981,7 @@ newwindow(struct swc_window *win)
 		.destroy = unmanage, .entered = entered, .title_changed = metadatachanged,
 		.app_id_changed = metadatachanged, .parent_changed = parentchanged,
 		.size_changed = sizechanged, .fullscreen = setfullscreen,
+		.modal_changed = parentchanged,
 	};
 	struct Client *c;
 
